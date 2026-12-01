@@ -1,0 +1,10 @@
+
+# local data and editor files
+data/brfss/
+data/nhanes/
+data/sdoh/
+data/deap/
+.vscode/
+*.XPT
+*.xpt
+.env
