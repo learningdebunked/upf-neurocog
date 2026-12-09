@@ -1,76 +1,58 @@
 #!/usr/bin/env bash
-# =============================================================================
-# run_all.sh  —  UPF-NeuroCog v2.0
-# Runs the complete pipeline end-to-end.
-# Usage: bash run_all.sh
-# =============================================================================
-
+# UPF-NeuroCog v2.0: reproduce the analysis from the raw data, in dependency order.
+# Run from the repository root (Git Bash, WSL, Linux or macOS) with the conda env active:
+#   conda activate upf-neurocog-v2
+#   bash run_all.sh
+#
+# Needs these files in place first (see DATA_AVAILABILITY.md for the sources):
+#   data/brfss/LLCP2023.XPT                 BRFSS 2023 (the zip extracts with a trailing space in the name; rename it)
+#   data/sdoh/SVI2022_US_county.csv         CDC SVI 2022, county level, CSV (manual download)
+#   data/nhanes/nhanes_2019/*.XPT           NHANES 2017-March 2020 files (the NHANES step downloads missing ones)
+#   data/gold_to_label.csv                  hand-labelled gold sample (nova_group filled in), for step 7
+# Needs GROQ_API_KEY set for step 5 unless data/nova_classified.csv already exists.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-cd "$ROOT/analysis"
+cd "$(dirname "$0")/analysis"
 
-echo "================================================================"
-echo "  UPF-NeuroCog v2.0 — Full Pipeline"
-echo "  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-echo "================================================================"
+echo "=== 1. BRFSS 2023 stress-behaviour features ==="
+python brfss_pipeline.py --skip_download --outdir ../data/brfss
 
-echo ""
-echo "[0/7] Downloading datasets …"
-bash ../data/download_datasets.sh
+echo "=== 2. SDOH equity layer (state-level SVI) ==="
+python sdoh_equity.py --data_dir ../data/sdoh \
+    --brfss_csv ../data/brfss/brfss_2023_stress_features.csv \
+    --output ../data/sdoh_processed.csv --merged_output ../data/brfss_svi_merged.csv
 
-echo ""
-echo "[1/7] NHANES 2017-2020 pipeline …"
-python nhanes_pipeline.py \
-    --data_dir ../data/nhanes/ \
-    --output   ../data/nhanes_processed.parquet
+echo "=== 3. NHANES cohort (adults, combined 2017-March 2020 release) ==="
+python nhanes_pipeline.py --cycles 2019 --outdir ../data/nhanes
 
-echo ""
-echo "[2/7] BRFSS 2023 pipeline …"
-python brfss_pipeline.py \
-    --xpt_path ../data/brfss/LLCP2023.XPT \
-    --output   ../data/brfss_processed.parquet
+echo "=== 4. Unique NHANES foods for NOVA classification ==="
+if [ ! -f ../data/nhanes/nhanes_2019/DRXFCD_P.XPT ]; then
+    curl -L -A "Mozilla/5.0" -o ../data/nhanes/nhanes_2019/DRXFCD_P.XPT \
+        "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DRXFCD.xpt"
+fi
+python nova_prepare_input.py
 
-echo ""
-echo "[3/7] DEAP EEG pipeline (skips gracefully if data absent) …"
-python deap_eeg_pipeline.py \
-    --data_dir ../data/deap/ \
-    --output   ../data/deap_features.csv || \
-    echo "  [warn] DEAP pipeline skipped — manual download required (see DATA_AVAILABILITY.md)"
+echo "=== 5. NOVA classification ==="
+# Keyword baseline (for comparison only)
+python nova_llm_classifier.py --input ../data/nova_input.csv --output ../data/nova_rule.csv \
+    --backend rule --id_cols DR1IFDCD
+# LLM classification used in the analysis (resumes from its checkpoint if interrupted)
+if [ ! -f ../data/nova_classified.csv ]; then
+    python nova_llm_classifier.py --input ../data/nova_input.csv --output ../data/nova_classified.csv \
+        --backend openai --base_url https://api.groq.com/openai/v1 --api_key_env GROQ_API_KEY \
+        --model openai/gpt-oss-120b --batch_size 20 --sleep 20 --reasoning_effort low --no_json_mode \
+        --id_cols DR1IFDCD
+else
+    echo "  data/nova_classified.csv exists; skipping the LLM run"
+fi
 
-echo ""
-echo "[4/7] SDOH equity layer …"
-python sdoh_equity.py \
-    --data_dir ../data/sdoh/ \
-    --output   ../data/sdoh_processed.csv
+echo "=== 6. Add UPF energy share to the NHANES cohort ==="
+python nhanes_pipeline.py --cycles 2019 --outdir ../data/nhanes --nova_csv ../data/nova_classified.csv
 
-echo ""
-echo "[5/7] NOVA LLM classification (rule-based backend) …"
-python nova_llm_classifier.py \
-    --input    ../data/nhanes/DR1IFF_J.XPT \
-    --output   ../data/nova_classified.csv \
-    --backend  rule
+echo "=== 7. Classifier validation against the hand-labelled gold sample (single rater) ==="
+python gold_agreement.py --rater1 ../data/gold_to_label.csv \
+    --pred ../data/nova_classified.csv --pred_rule ../data/nova_rule.csv --min_upf_accuracy 0.85
 
-echo ""
-echo "[6/7] Integration pipeline …"
-python integration_pipeline.py \
-    --nhanes_dir  ../data/nhanes/ \
-    --brfss_file  ../data/brfss/LLCP2023.XPT \
-    --sdoh_dir    ../data/sdoh/ \
-    --deap_dir    ../data/deap/ \
-    --output_dir  ../data/
+echo "=== 8. Primary analysis: UPF energy share vs PHQ-9 fatigue / concentration ==="
+python upf_fatigue_analysis.py --cohort ../data/nhanes/nhanes_2017_2020_merged.csv --tag final
 
-echo ""
-echo "[7/7] Model training …"
-python model_training.py \
-    --cohort  ../data/integrated_cohort.parquet \
-    --output  ../results/ \
-    --models  ../models/ \
-    --figures ../figures/
-
-echo ""
-echo "================================================================"
-echo "  Pipeline complete!"
-echo "  Results:  $ROOT/results/metrics.json"
-echo "  Figures:  $ROOT/figures/"
-echo "  Model:    $ROOT/models/xgb_model.pkl"
-echo "================================================================"
+echo "=== Done. Tables are in results/, figures in figures/. ==="

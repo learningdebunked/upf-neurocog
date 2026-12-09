@@ -40,6 +40,10 @@ Changes vs previous version
      path), de-duplicates the NOVA table, and reports the share of energy that is
      unclassified (nova_unclassified_pct).
   9. --output added (.csv or .parquet) so the README-style command works.
+ 10. PHQ-9 depression screener added (DPQ_J / P_DPQ, adults 18+): phq_tired (DPQ040) and
+     phq_concentrate (DPQ070) on a 0-3 scale, plus tired_often, concentration_often and
+     fatigue_symptom flags (score >= 2 = more than half the days). Refused / don't-know
+     codes become NaN. Item 9 (self-harm) is not loaded.
 """
 
 import argparse
@@ -69,6 +73,7 @@ CYCLES = {
             "physical_activity": ("PAQ_J",    "PAQ_J.XPT"),
             "hba1c":             ("GHB_J",    "GHB_J.XPT"),
             "blood_pressure":    ("BPX_J",    "BPX_J.XPT"),
+            "depression":        ("DPQ_J",    "DPQ_J.XPT"),
         },
         "wt_diet": "WTDRD1", "wt_mec": "WTMEC2YR", "wt_int": "WTINT2YR",
         "default_name": "nhanes_2017_2018_merged.csv",
@@ -83,6 +88,7 @@ CYCLES = {
             "physical_activity": ("P_PAQ",    "PAQ_P.XPT"),
             "hba1c":             ("P_GHB",    "GHB_P.XPT"),
             "blood_pressure":    ("P_BPXO",   "BPXO_P.XPT"),
+            "depression":        ("P_DPQ",    "DPQ_P.XPT"),
         },
         "wt_diet": "WTDRD1PP", "wt_mec": "WTMECPRP", "wt_int": "WTINTPRP",
         "default_name": "nhanes_2017_2020_merged.csv",
@@ -98,6 +104,9 @@ PAQ_VARS     = ["SEQN", "PAQ605", "PAQ620", "PAQ650", "PAQ665", "PAD660", "PAD68
 HBA1C_VARS   = ["SEQN", "LBXGH"]
 # 2017-2018 file: BPXSY1/BPXDI1; oscillometric file (2017-Mar 2020): BPXOSY1/BPXODI1
 BP_VARS      = ["SEQN", "BPXSY1", "BPXDI1", "BPXOSY1", "BPXODI1"]
+# PHQ-9 items used as the fatigue/concentration outcome (adults 18+, past 2 weeks, scored 0-3).
+# Item 9 (self-harm) is deliberately NOT loaded.
+DPQ_VARS     = ["SEQN", "DPQ040", "DPQ070"]   # DPQ040 tired / little energy; DPQ070 trouble concentrating
 
 
 # ─────────────────────────────────────────────────────────────
@@ -170,6 +179,7 @@ def process_cycle(cycle_key: str, raw_dir: Path) -> pd.DataFrame:
     paq     = load_xpt(paths["physical_activity"], PAQ_VARS)
     hba1c   = load_xpt(paths["hba1c"],             HBA1C_VARS)
     bp      = load_xpt(paths["blood_pressure"],    BP_VARS)
+    dpq     = load_xpt(paths["depression"],        DPQ_VARS)
 
     for name, d in (("dietary", dietary), ("demographics", demo)):
         for w in (wt_diet, wt_int, wt_mec):
@@ -185,7 +195,8 @@ def process_cycle(cycle_key: str, raw_dir: Path) -> pd.DataFrame:
           .merge(bmi,   on="SEQN", how="left")
           .merge(paq,   on="SEQN", how="left")
           .merge(hba1c, on="SEQN", how="left")
-          .merge(bp,    on="SEQN", how="left"))
+          .merge(bp,    on="SEQN", how="left")
+          .merge(dpq,   on="SEQN", how="left"))
 
     df = df.rename(columns={wt_diet: "wt_diet_d1", wt_mec: "wt_mec", wt_int: "wt_int"})
     df["cycle"] = cfg["label"]
@@ -242,6 +253,7 @@ RENAME = {
     "BPXSY1": "sbp", "BPXOSY1": "sbp",   # only one of each pair exists per release
     "BPXDI1": "dbp", "BPXODI1": "dbp",
     "SDMVPSU": "psu", "SDMVSTRA": "strata",
+    "DPQ040": "phq_tired", "DPQ070": "phq_concentrate",
 }
 
 RACE_MAP = {1: "Mexican American", 2: "Other Hispanic", 3: "NH White",
@@ -266,6 +278,9 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     for col in ("PAD660", "PAD680"):
         if col in df:
             df[col] = df[col].where(~df[col].isin([7777, 9999]))
+    for col in ("phq_tired", "phq_concentrate"):          # 0-3; 7 = refused, 9 = don't know
+        if col in df:
+            df[col] = df[col].where(df[col].between(0, 3))
 
     # Derived features (missing stays missing)
     df["is_female"]     = flag(df["sex"], df["sex"] == 2)
@@ -275,6 +290,16 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df["sodium_high"]   = flag(df["sodium_mg"], df["sodium_mg"] > 2300)
     df["fiber_low"]     = flag(df["fiber_g"], df["fiber_g"] < 25)
     df["race_eth_label"] = df["race_eth"].map(RACE_MAP)
+
+    # Outcome flags: 2 = "more than half the days", 3 = "nearly every day" in the past 2 weeks
+    if {"phq_tired", "phq_concentrate"} <= set(df.columns):
+        tired, conc = df["phq_tired"], df["phq_concentrate"]
+        df["tired_often"] = flag(tired, tired >= 2)
+        df["concentration_often"] = flag(conc, conc >= 2)
+        any_high = (tired >= 2) | (conc >= 2)
+        both_observed = tired.notna() & conc.notna()
+        # 1 if either symptom is frequent; 0 only if both were answered and neither is frequent
+        df["fatigue_symptom"] = any_high.astype(float).where(any_high | both_observed)
     df["age_group"] = pd.cut(
         df["age"], bins=[17, 34, 49, 64, 120],
         labels=["18-34", "35-49", "50-64", "65+"]
@@ -348,6 +373,14 @@ def main():
     print(f"\n[nhanes_pipeline] Saved -> {out_path}")
     print(f"  Participants : {len(df):,}")
     print(f"  Variables    : {df.shape[1]}")
+    if "wt_diet_d1" in df:
+        print("  Outcome availability (weighted prevalence uses the dietary day-1 weight):")
+        for c in ("tired_often", "concentration_often", "fatigue_symptom"):
+            if c in df:
+                m = df[c].notna()
+                if m.any():
+                    prev = np.average(df.loc[m, c], weights=df.loc[m, "wt_diet_d1"])
+                    print(f"    {c:<20} observed {m.sum():>6,}   weighted prevalence {100 * prev:5.1f}%")
     miss = df.isna().mean().sort_values(ascending=False)
     print("  Highest missingness:")
     print(miss.head(8).round(3).to_string())
