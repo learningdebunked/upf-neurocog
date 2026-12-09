@@ -1,0 +1,117 @@
+{
+  "n_gold_rows": 200,
+  "classifier": {
+    "n": 200,
+    "accuracy_4class": 0.75,
+    "accuracy_4class_ci95": [
+      0.686,
+      0.805
+    ],
+    "upf_accuracy": 0.85,
+    "upf_accuracy_ci95": [
+      0.794,
+      0.893
+    ],
+    "upf_sensitivity": 0.888,
+    "upf_specificity": 0.798,
+    "upf_precision": 0.858,
+    "confusion_true_rows_pred_cols_1to4": [
+      [
+        21,
+        0,
+        18,
+        4
+      ],
+      [
+        0,
+        2,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        24,
+        13
+      ],
+      [
+        0,
+        0,
+        13,
+        103
+      ]
+    ],
+    "by_stratum": {
+      "random_rest": {
+        "n": 100,
+        "accuracy_4class": 0.7,
+        "upf_accuracy": 0.83
+      },
+      "top100_energy": {
+        "n": 100,
+        "accuracy_4class": 0.8,
+        "upf_accuracy": 0.87
+      }
+    },
+    "n_rule_fallback_in_gold": 0
+  },
+  "rule_baseline": {
+    "n": 200,
+    "accuracy_4class": 0.535,
+    "accuracy_4class_ci95": [
+      0.466,
+      0.603
+    ],
+    "upf_accuracy": 0.69,
+    "upf_accuracy_ci95": [
+      0.623,
+      0.75
+    ],
+    "upf_sensitivity": 0.5,
+    "upf_specificity": 0.952,
+    "upf_precision": 0.935,
+    "confusion_true_rows_pred_cols_1to4": [
+      [
+        36,
+        3,
+        4,
+        0
+      ],
+      [
+        0,
+        2,
+        0,
+        0
+      ],
+      [
+        20,
+        4,
+        11,
+        4
+      ],
+      [
+        41,
+        6,
+        11,
+        58
+      ]
+    ],
+    "by_stratum": {
+      "random_rest": {
+        "n": 100,
+        "accuracy_4class": 0.44,
+        "upf_accuracy": 0.63
+      },
+      "top100_energy": {
+        "n": 100,
+        "accuracy_4class": 0.63,
+        "upf_accuracy": 0.75
+      }
+    },
+    "n_rule_fallback_in_gold": 0
+  },
+  "acceptance": {
+    "rule": "UPF-vs-not accuracy >= 0.85",
+    "passed": true
+  }
+}
