@@ -73,3 +73,4 @@ descriptions, single-rater gold labels, state-level SVI.
 
 ## Deviations (add dated entries with reasons)
 - 2026-12-07: An interim score of the classifier against the first 101 hand labels was run and seen before labelling was complete (UPF-vs-not accuracy 0.86). The pre-specified evaluation will use all 200 labels. No change was made to the classifier, the prompt or the labelling rules in response. This full plan text was committed to the repo after that interim scoring.
+- 2026-12-10: BRFSS and SDOH results are reported separately from the NHANES manuscript, and EEG validation is out of scope for this submission (DEAP access not possible).

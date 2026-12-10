@@ -1,0 +1,1 @@
+These scripts belong to the superseded design (a risk label built from its own inputs, EEG values assigned from the risk score, stacked NHANES and BRFSS rows). Do not reuse them for the reported analysis. See ANALYSIS_PLAN.md and run_all.sh.
