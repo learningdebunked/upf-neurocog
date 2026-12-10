@@ -1,218 +1,398 @@
 # UPF-NeuroCog v2.0
 
-> **UPF-NeuroCog: An LLM-Driven NOVA Food Classification Framework for
-> Population-Scale Cognitive Fatigue Surveillance Using NHANES, BRFSS,
-> and EEG Neural Biomarker Validation with Equity-Aware SDOH Stratification**
+**UPF-NeuroCog: LLM-Based NOVA Food Classification and Its Association with Cognitive Fatigue in U.S. Adults Using NHANES 2017–March 2020**
 
-[![CI](https://github.com/learningdebunked/upf-neurocog/actions/workflows/ci.yml/badge.svg)](https://github.com/learningdebunked/upf-neurocog/actions)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+**Target journal:** IEEE Journal of Biomedical and Health Informatics (JBHI)  
+**Project status:** Core analysis completed; manuscript preparation and reproducibility checks ongoing.
 
 ---
 
-## What is UPF-NeuroCog v2.0?
+## 1. Project Overview
 
-This repository implements a full AI framework linking ultra-processed food (UPF)
-consumption — classified by the NOVA system using LLMs — to EEG-indexed cognitive
-fatigue at population scale. The framework integrates four independent data sources:
+UPF-NeuroCog v2.0 investigates whether a higher proportion of dietary energy from ultra-processed foods (UPFs) is associated with cognitive fatigue symptoms among U.S. adults.
 
-| Data Source | N | Role |
-|-------------|---|------|
-| **NHANES 2017–2020** | ~18,000 | Dietary intake + clinical biomarkers |
-| **BRFSS 2023** | ~430,000 | Population-scale mental health + behaviour proxy |
-| **DEAP EEG** | 32 subjects × 40 trials | Neural biomarker validation (PAC/CFC) |
-| **CDC SDOH (SVI + PLACES + USDA)** | National | Equity stratification |
+The project combines automated food classification using the NOVA system, manually labelled validation data, NHANES dietary and health information, and statistical and machine-learning analyses.
 
-**Combined addressable population: 800,000+** (NHANES + BRFSS combined)
+The primary analysis uses the NHANES 2017–March 2020 pre-pandemic dataset.
 
----
+BRFSS 2023 and Social Determinants of Health (SDOH) data are analysed separately for descriptive population-level equity analysis. They are not merged with NHANES into an individual-level cohort.
 
-## Motivation — America's Burnout Crisis
+EEG-based validation is outside the scope of the current submission and is reserved for future research.
 
-> "America's burnout crisis is written in what we eat."
+### Research objectives
 
-Cognitive fatigue costs the U.S. economy an estimated $411B per year in lost
-productivity (Gallup 2023). Ultra-processed foods — now comprising >60% of caloric
-intake for many American adults — are linked to neuroinflammation, dopamine
-dysregulation, and impaired prefrontal cortex function. Yet no population-scale
-AI framework has:
-
-1. Applied LLM-based NOVA classification to real dietary survey data at this scale.
-2. Validated dietary-cognitive associations against *real* EEG neural biomarkers
-   (cross-frequency coupling, frontal alpha asymmetry).
-3. Embedded equity-aware SDOH stratification to surface differential risk in
-   food-insecure and high-vulnerability communities.
-
-UPF-NeuroCog v2.0 closes all three gaps.
+1. Develop an LLM-based pipeline to classify NHANES food descriptions into NOVA groups 1–4.
+2. Evaluate classification performance against 200 manually labelled food items.
+3. Estimate the association between UPF energy share and self-reported cognitive fatigue symptoms.
+4. Examine the contribution of UPF exposure to fatigue prediction using cross-validation.
+5. Explore population-level socioeconomic and equity patterns using BRFSS and SDOH data.
 
 ---
 
-## Architecture
+## 2. Research Design and Data Sources
 
+| Dataset | Role | Current status |
+|---|---|---|
+| NHANES 2017–March 2020 | Dietary exposure, demographics and health outcomes | Analysed |
+| NOVA food classification | LLM-based classification of food descriptions | Completed |
+| Manual gold-standard labels | Validation of NOVA classification | 200/200 completed |
+| BRFSS 2023 | Descriptive population-level stress-behaviour analysis | Separate analysis |
+| CDC SVI / SDOH | Socioeconomic and geographic equity analysis | Separate analysis |
+| DEAP EEG | Planned neural biomarker validation | Future work |
+
+**Important:** NHANES and BRFSS are independent survey datasets. Their participant counts must not be presented as one linked analytical cohort.
+
+---
+
+## 3. Methodology
+
+### 3.1 NHANES cohort preparation
+
+The analysis uses the combined NHANES 2017–March 2020 pre-pandemic release.
+
+Cohort inclusion criteria:
+
+- Adults aged 18 years or older.
+- Reliable day-1 dietary recall (recall status 1).
+- Positive dietary day-1 sample weight.
+
+Final cohort flow:
+
+| Selection stage | Participants |
+|---|---:|
+| Dietary day-1 file | 14,300 |
+| Adults aged 18 or older | 8,965 |
+| Reliable day-1 recall | 8,092 |
+| Final analytical cohort | 8,092 |
+
+### 3.2 LLM-based NOVA classification
+
+Food descriptions are classified into four NOVA categories:
+
+- Group 1: Unprocessed or minimally processed foods.
+- Group 2: Processed culinary ingredients.
+- Group 3: Processed foods.
+- Group 4: Ultra-processed foods.
+
+The classifier uses the `openai/gpt-oss-120b` model through the Groq OpenAI-compatible API.
+
+A total of 5,281 unique food codes were classified.
+
+The classifier was frozen before the final association analysis.
+
+### 3.3 Manual gold-standard validation
+
+A manually labelled validation dataset of 200 food items was prepared by a single rater.
+
+The sample contains:
+- 100 highest-energy food items.
+- 100 randomly selected additional food items.
+
+Final manual label distribution:
+
+| NOVA group | Items |
+|---|---:|
+| Group 1 | 43 |
+| Group 2 | 2 |
+| Group 3 | 39 |
+| Group 4 | 116 |
+| **Total** | **200** |
+
+Validation results:
+
+| Metric | LLM classifier | Rule baseline |
+|---|---:|---:|
+| Four-class accuracy | 75.0% | 53.5% |
+| UPF vs. not-UPF accuracy | 85.0% | 69.0% |
+| Sensitivity | 88.8% | 50.0% |
+| Specificity | 79.8% | 95.2% |
+| Precision | 85.8% | 93.5% |
+
+The pre-specified UPF classification accuracy threshold of 85% was achieved.
+
+Because the gold labels were generated by one rater, inter-rater agreement statistics are not available.
+
+### 3.4 UPF energy share
+
+The primary exposure is the percentage of total dietary energy derived from NOVA Group 4 foods.
+
+UPF energy share is calculated as:
+
+`100 × NOVA Group 4 energy / total dietary energy`
+
+Foods without an assigned NOVA classification remain in the total-energy denominator.
+
+### 3.5 Cognitive fatigue outcomes
+
+The primary outcome is `fatigue_symptom`, defined using the NHANES PHQ-9 items:
+
+- DPQ040: Feeling tired or having little energy.
+- DPQ070: Trouble concentrating.
+
+The primary outcome is positive when either item has a response of 2 or higher.
+
+Secondary outcomes:
+- `tired_often`
+- `concentration_often`
+
+### 3.6 Statistical analysis
+
+Survey-weighted logistic regression uses the NHANES dietary day-1 sample weight, strata and primary sampling units.
+
+The primary exposure is UPF energy share per 10-percentage-point increase.
+
+Models:
+
+- M1: Unadjusted.
+- M2: Adjusted for age, sex, race/ethnicity, poverty ratio and education.
+- M3: M2 plus BMI and total energy intake.
+
+M2 is the primary adjusted model. M3 is an additional analysis.
+
+### 3.7 Prediction analysis
+
+A gradient-boosted tree model is evaluated using five-fold cross-validation.
+
+Out-of-fold AUROC is compared between:
+- Base demographic and health features.
+- Full feature set including UPF energy share.
+
+A paired bootstrap confidence interval is calculated for the AUROC difference.
+
+SHAP is used for descriptive feature-importance analysis.
+
+---
+
+## 4. Final Results
+
+### 4.1 UPF consumption
+
+Final NHANES analytical cohort: 8,092 adults.
+
+| Statistic | Result |
+|---|---:|
+| Mean UPF energy share (unweighted) | 54.15% |
+| Standard deviation | 25.84 |
+| Median | 55.47% |
+| 25th percentile | 35.10% |
+| 75th percentile | 74.03% |
+| Unclassified energy share | 0.0% |
+
+### 4.2 Fatigue-related outcomes
+
+| Outcome | Observed participants | Weighted prevalence |
+|---|---:|---:|
+| Fatigue symptom | 7,800 | 19.5% |
+| Often tired | 7,801 | 17.1% |
+| Often has concentration difficulty | 7,804 | 6.2% |
+
+### 4.3 Primary regression results
+
+Odds ratios represent a 10-percentage-point increase in UPF energy share.
+
+| Model | OR | 95% CI | p-value |
+|---|---:|---|---:|
+| M1: Unadjusted | 1.054 | 1.016–1.094 | 0.007 |
+| M2: Sociodemographic | 1.033 | 0.994–1.074 | 0.091 |
+| M3: Plus BMI and energy | 1.023 | 0.981–1.066 | 0.273 |
+
+The unadjusted association was statistically significant. The association was attenuated and no longer statistically significant after sociodemographic adjustment.
+
+### 4.4 UPF quartile analysis
+
+Adjusted M2 odds ratios compared with the first UPF quartile:
+
+| Comparison | OR | 95% CI | p-value |
+|---|---:|---|---:|
+| Q2 vs Q1 | 1.058 | 0.759–1.475 | 0.728 |
+| Q3 vs Q1 | 1.127 | 0.958–1.326 | 0.143 |
+| Q4 vs Q1 | 1.171 | 0.855–1.602 | 0.311 |
+
+Trend test: p = 0.3190.
+
+### 4.5 Prediction results
+
+| Metric | Result |
+|---|---:|
+| Outcome | Fatigue symptom |
+| Participants | 7,798 |
+| Events | 1,551 |
+| Weighted base AUROC | 0.6365 |
+| Weighted full AUROC | 0.6383 |
+| Unweighted base AUROC | 0.6241 |
+| Unweighted full AUROC | 0.6255 |
+| Weighted AUROC difference | 0.0019 |
+| 95% CI of difference | -0.0045 to 0.0079 |
+| UPF SHAP rank | 16 |
+
+The improvement in predictive performance was small, and its confidence interval included zero.
+
+---
+
+## 5. Project Architecture
+
+```text
+UPF-NeuroCog v2.0
+│
+├── NHANES 2017–March 2020
+│   ├── Dietary data
+│   ├── Demographic data
+│   ├── Clinical variables
+│   └── Fatigue outcomes
+│
+├── NOVA Classification
+│   ├── LLM classifier
+│   ├── Rule-based baseline
+│   └── 200-item manual validation
+│
+├── NHANES Analysis
+│   ├── UPF energy share
+│   ├── Survey-weighted regression
+│   ├── Quartile analysis
+│   └── Five-fold prediction evaluation
+│
+└── Separate Population Analysis
+    ├── BRFSS 2023
+    └── SDOH / SVI equity analysis
 ```
-┌────────────────────────────────────────────────────────────────────┐
-│                      UPF-NeuroCog v2.0 Framework                   │
-├─────────────────┬──────────────────┬──────────────┬────────────────┤
-│  NHANES 2017-20 │   BRFSS 2023     │  DEAP EEG    │  CDC SDOH      │
-│  (dietary +     │  (mental health  │  (32 subj,   │  (SVI 2022,    │
-│   clinical)     │   behaviour)     │   40 trials) │  PLACES, USDA) │
-└────────┬────────┴────────┬─────────┴──────┬───────┴───────┬────────┘
-         │                 │                │               │
-         ▼                 ▼                ▼               ▼
-  ┌─────────────┐  ┌─────────────┐  ┌──────────────┐  ┌──────────┐
-  │  NOVA LLM   │  │  Stress-    │  │  Band power  │  │  SDOH    │
-  │  Classifier │  │  Behaviour  │  │  PAC/CFC     │  │  Equity  │
-  │  (1-4)      │  │  Score      │  │  FAA         │  │  Strata  │
-  └──────┬──────┘  └──────┬──────┘  └──────┬───────┘  └────┬─────┘
-         │                 │                │               │
-         └────────────┬────┘                └───────┬───────┘
-                      ▼                             ▼
-             ┌──────────────────┐        ┌──────────────────┐
-             │ Integration      │        │  EEG Archetype   │
-             │ Pipeline         │◄───────│  Mapping         │
-             │ (composite risk) │        │  (Q1-Q4)         │
-             └────────┬─────────┘        └──────────────────┘
-                      │
-                      ▼
-             ┌──────────────────┐
-             │  XGBoost Model   │
-             │  + SHAP          │
-             │  + Equity Audit  │
-             └──────────────────┘
+
+EEG integration and individual-level NHANES–BRFSS linkage are not part of the current architecture.
+
+---
+
+## 6. Repository Structure
+
+```text
+upf-neurocog-work/
+│
+├── analysis/
+│   ├── nhanes_pipeline.py
+│   ├── nova_llm_classifier.py
+│   ├── nova_prepare_input.py
+│   ├── gold_agreement.py
+│   ├── label_gold.py
+│   ├── upf_fatigue_analysis.py
+│   └── sdoh_equity.py
+│
+├── data/
+│   ├── nhanes/
+│   ├── nova_classified.csv
+│   ├── nova_rule.csv
+│   ├── gold_to_label.csv
+│   └── labelling_rules.md
+│
+├── results/
+│   └── gold_validation.json
+│
+├── figures/
+│   ├── upf_fatigue_dev_rule_forest.png
+│   └── upf_fatigue_dev_rule_roc.png
+│
+├── HANDOVER.md
+├── README.md
+├── DEVELOPER.md
+├── ANALYSIS_PLAN.md
+└── run_all.sh
 ```
 
----
-
-## Key Innovations vs v1.0
-
-| Feature | v1.0 | v2.0 |
-|---------|------|------|
-| Sample size | 2,780 | ~18K NHANES + 430K BRFSS |
-| Dietary cycle | NHANES 2011-2014 | NHANES 2017-2020 |
-| NOVA classification | Rule-based heuristics | LLM (GPT-4o / Mistral / rule fallback) |
-| Cognitive outcome | DSST proxy score | BRFSS mental-health days + DEAP real EEG |
-| EEG validation | None (proxy only) | DEAP real EEG: PAC/CFC theta-gamma, FAA |
-| Mechanistic bridge | None | Cross-frequency coupling (Tort MI) |
-| SDOH layer | None | CDC SVI 2022 + USDA Food Desert Atlas + CDC PLACES |
-| Population frame | Clinical survey | Workforce burnout at national scale |
-| Target journal | IEEE JBHI | IEEE JBHI (primary), npj Digital Medicine |
+Additional generated files may be present locally and are not necessarily tracked by Git.
 
 ---
 
-## Quickstart
+## 7. Environment Setup
 
-### 1. Clone and set up environment
+The project uses Python 3.11 and a Conda environment.
 
-```bash
-git clone https://github.com/learningdebunked/upf-neurocog.git
-cd upf-neurocog
-conda env create -f environment.yml
+```powershell
 conda activate upf-neurocog-v2
 ```
 
-### 2. Download datasets
+Check the Python environment:
 
-```bash
-bash data/download_datasets.sh
+```powershell
+python --version
+pip list
 ```
 
-> DEAP EEG and CDC SVI 2022 require manual download — see `DATA_AVAILABILITY.md`.
+---
 
-### 3. Run the full pipeline
+## 8. Running the NHANES Analysis
 
-```bash
+From the repository root:
+
+### Step 1: Prepare NHANES cohort
+
+```powershell
 cd analysis
 
-# Step 1-2: Dietary + behavioural pipelines
-python nhanes_pipeline.py   --data_dir ../data/nhanes/ --output ../data/nhanes_processed.parquet
-python brfss_pipeline.py    --xpt_path ../data/brfss/LLCP2023.XPT --output ../data/brfss_processed.parquet
-
-# Step 3-4: EEG + SDOH
-python deap_eeg_pipeline.py --data_dir ../data/deap/  --output ../data/deap_features.csv
-python sdoh_equity.py       --data_dir ../data/sdoh/  --output ../data/sdoh_processed.csv
-
-# Step 5: NOVA classification
-python nova_llm_classifier.py --input ../data/nhanes/DR1IFF_J.XPT \
-    --output ../data/nova_classified.csv --backend rule
-
-# Step 6: Integration
-python integration_pipeline.py \
-    --nhanes_dir ../data/nhanes/ --brfss_file ../data/brfss/LLCP2023.XPT \
-    --sdoh_dir ../data/sdoh/ --deap_dir ../data/deap/ --output_dir ../data/
-
-# Step 7: Train model
-python model_training.py \
-    --cohort ../data/integrated_cohort.parquet \
-    --output ../results/ --models ../models/ --figures ../figures/
+python nhanes_pipeline.py --cycles 2019 --outdir ../data/nhanes --nova_csv ../data/nova_classified.csv
 ```
 
-For a complete guide including troubleshooting, see **[DEVELOPER.md](DEVELOPER.md)**.
+Expected output:
 
----
-
-## Repository Layout
-
+```text
+data/nhanes/nhanes_2017_2020_merged.csv
 ```
-upf-neurocog-v2/
-├── analysis/           Python pipeline scripts
-├── data/               Raw + processed data (XPTs, CSVs, Parquets)
-├── models/             Saved model artefacts
-├── results/            Metrics JSON + SHAP CSV
-├── figures/            ROC curve + SHAP beeswarm
-├── manuscript/         IEEE JBHI LaTeX + Markdown
-├── environment.yml     Conda env spec
-├── requirements.txt    pip install target
-├── DATA_AVAILABILITY.md  All dataset URLs + citation guidance
-└── DEVELOPER.md          End-to-end developer guide
+
+### Step 2: Run final UPF-fatigue analysis
+
+```powershell
+python upf_fatigue_analysis.py --cohort ../data/nhanes/nhanes_2017_2020_merged.csv --tag final
+```
+
+The script generates statistical tables, prediction metrics and figures.
+
+### Step 3: Validate NOVA classification
+
+From the analysis directory:
+
+```powershell
+python gold_agreement.py --rater1 ../data/gold_to_label.csv --pred ../data/nova_classified.csv --pred_rule ../data/nova_rule.csv --min_upf_accuracy 0.85
+```
+
+Expected validation result:
+
+```text
+LLM UPF-vs-not accuracy: 0.85
+Pre-specified rule: PASSED
 ```
 
 ---
 
-## Preliminary Results (v1.0 — under IEEE JBHI review)
+## 9. Reproducibility and Research Reporting
 
-Establishes the prior work baseline:
+The research follows a pre-specified analysis plan.
 
-| Metric | Value |
-|--------|-------|
-| Sample | n = 2,780 (NHANES 2011-2014) |
-| AUROC | 0.812 |
-| UPF energy share (mean ± SD) | 8.1% ± 9.6% |
-| DSST ANOVA (UPF tertile) | F = 2.87, p = 0.035 |
-| SHAP rank of UPF energy share | 8 of 11 features |
+Important reporting principles:
 
-v2.0 targets AUROC ≥ 0.840 with equity-stratified validation.
-
----
-
-## Datasets
-
-See **[DATA_AVAILABILITY.md](DATA_AVAILABILITY.md)** for complete URLs, access
-instructions, and citation guidance for all six datasets.
+- Report associations rather than causal effects.
+- Distinguish unadjusted and adjusted regression results.
+- Report the single-rater limitation of the manual gold standard.
+- Do not describe separate BRFSS and NHANES datasets as an individually linked cohort.
+- Do not claim completed EEG validation.
+- Report prediction improvements and their confidence intervals without overstating their importance.
+- Preserve all analysis deviations and explain their reasons.
 
 ---
 
-## Citation
+## 10. Remaining Work
 
-If you use this framework, please cite:
-
-```bibtex
-@article{upfneurocog2025,
-  title   = {UPF-NeuroCog: An LLM-Driven NOVA Food Classification Framework
-             for Population-Scale Cognitive Fatigue Surveillance Using NHANES,
-             BRFSS, and EEG Neural Biomarker Validation with Equity-Aware
-             SDOH Stratification},
-  journal = {IEEE Journal of Biomedical and Health Informatics},
-  year    = {2025},
-  note    = {Under review},
-  url     = {https://github.com/learningdebunked/upf-neurocog}
-}
-```
+- Finalize the manuscript in Markdown and LaTeX.
+- Update developer documentation and verify all execution commands.
+- Complete end-to-end pipeline reproducibility checks.
+- Review the final results and manuscript with the research supervisor.
+- Treat EEG neural biomarker validation as future work.
 
 ---
 
-## License
+## 11. License and Data Availability
 
-MIT License. See [LICENSE](LICENSE) for details.
+The repository uses the MIT License for code, subject to the licensing terms of individual datasets.
 
-Dataset licences vary — see [DATA_AVAILABILITY.md](DATA_AVAILABILITY.md).
-DEAP EEG is for non-commercial academic use only.
+NHANES and BRFSS data are publicly available through the U.S. Centers for Disease Control and Prevention.
+
+See `DATA_AVAILABILITY.md` for dataset access instructions and source references.
+
+---
+
+**Current project status:** Core NOVA classification, 200-item manual validation, NHANES cohort preparation and UPF-fatigue analysis completed. Manuscript revision, documentation verification and final reproducibility checks remain.

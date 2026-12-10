@@ -1,0 +1,18 @@
+{
+  "outcome": "fatigue_symptom",
+  "n": 7798,
+  "events": 1551,
+  "learner": "xgboost",
+  "n_features_base": 16,
+  "oof_auroc_weighted_base": 0.6365,
+  "oof_auroc_weighted_full": 0.6383,
+  "oof_auroc_unweighted_base": 0.6241,
+  "oof_auroc_unweighted_full": 0.6255,
+  "delta_auroc_weighted": 0.0019,
+  "delta_auroc_ci95": [
+    -0.0045,
+    0.0079
+  ],
+  "shap_rank_of_upf": 16,
+  "shap_note": "descriptive; model fitted on all data; not a causal importance"
+}
